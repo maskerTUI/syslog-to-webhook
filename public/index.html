@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Syslog 服务器 · 管理后台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">Syslog 服务器<small>正则匹配 · Webhook 分发</small></div>
+      <nav id="nav">
+        <a data-page="overview" class="active">概览</a>
+        <a data-page="channels">Webhook 渠道</a>
+        <a data-page="rules">匹配规则</a>
+        <a data-page="received">接收日志</a>
+        <a data-page="sent">发送日志</a>
+        <a data-page="settings">系统设置</a>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <!-- 概览 -->
+      <section class="page active" id="page-overview">
+        <h2>概览</h2>
+        <p class="sub">实时统计与最近活动</p>
+        <div class="cards" id="statCards"></div>
+        <div class="panel">
+          <div class="panel-head"><h3>最近接收日志</h3><span class="muted" id="recvHint"></span></div>
+          <div class="panel-body" id="recentReceived"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>最近发送（失败优先）</h3></div>
+          <div class="panel-body" id="recentSent"></div>
+        </div>
+      </section>
+
+      <!-- 渠道 -->
+      <section class="page" id="page-channels">
+        <h2>Webhook 渠道</h2>
+        <p class="sub">定义日志要发往的目标地址（钉钉/飞书/Slack/企业微信/自定义等）</p>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>渠道列表</h3>
+            <button class="btn" id="btnAddChannel">+ 新建渠道</button>
+          </div>
+          <div class="panel-body">
+            <table>
+              <thead><tr><th>ID</th><th>名称</th><th>URL</th><th>方法</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody id="channelRows"></tbody>
+            </table>
+            <div class="empty" id="channelEmpty" style="display:none">暂无渠道，点击右上角新建。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 规则 -->
+      <section class="page" id="page-rules">
+        <h2>匹配规则</h2>
+        <p class="sub">每条规则绑定一个渠道与一条正则；命中后将日志发往该渠道。多条规则可同时命中。</p>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>规则列表（按优先级执行）</h3>
+            <button class="btn" id="btnAddRule">+ 新建规则</button>
+          </div>
+          <div class="panel-body">
+            <table>
+              <thead><tr><th>优先级</th><th>名称</th><th>匹配字段</th><th>正则</th><th>渠道</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody id="ruleRows"></tbody>
+            </table>
+            <div class="empty" id="ruleEmpty" style="display:none">暂无规则。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 接收日志 -->
+      <section class="page" id="page-received">
+        <h2>接收日志</h2>
+        <p class="sub">仅保留最近 24 小时（可在设置中调整）。</p>
+        <div class="filterbar">
+          <div class="form-row"><label>关键字</label><input id="fRecvQ" placeholder="host / message / raw" /></div>
+          <div class="form-row"><label>主机</label><input id="fRecvHost" placeholder="host" /></div>
+          <div class="form-row"><label>级别</label>
+            <select id="fRecvSev">
+              <option value="">全部</option>
+              <option value="0">emerg</option><option value="1">alert</option><option value="2">crit</option>
+              <option value="3">err</option><option value="4">warning</option><option value="5">notice</option>
+              <option value="6">info</option><option value="7">debug</option>
+            </select>
+          </div>
+          <button class="btn" id="btnRecvSearch">查询</button>
+          <button class="btn secondary" id="btnRecvReset">重置</button>
+        </div>
+        <div class="panel">
+          <div class="panel-body">
+            <table>
+              <thead><tr><th>接收时间</th><th>主机</th><th>应用</th><th>级别</th><th>消息</th><th>来源IP</th></tr></thead>
+              <tbody id="recvRows"></tbody>
+            </table>
+            <div class="empty" id="recvEmpty" style="display:none">无数据。</div>
+            <div class="pager">
+              <span class="muted" id="recvCount"></span>
+              <button class="btn secondary sm" id="recvPrev">上一页</button>
+              <button class="btn secondary sm" id="recvNext">下一页</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 发送日志 -->
+      <section class="page" id="page-sent">
+        <h2>发送日志</h2>
+        <p class="sub">保留最近 1 个月（可在设置中调整），记录每次 webhook 调用的结果。</p>
+        <div class="filterbar">
+          <div class="form-row"><label>状态</label>
+            <select id="fSentStatus">
+              <option value="">全部</option>
+              <option value="success">成功</option>
+              <option value="failed">失败</option>
+            </select>
+          </div>
+          <div class="form-row"><label>渠道</label><select id="fSentChannel"><option value="">全部</option></select></div>
+          <button class="btn" id="btnSentSearch">查询</button>
+          <button class="btn secondary" id="btnSentReset">重置</button>
+        </div>
+        <div class="panel">
+          <div class="panel-body">
+            <table>
+              <thead><tr><th>时间</th><th>状态</th><th>HTTP</th><th>渠道</th><th>规则</th><th>错误信息</th><th>响应</th></tr></thead>
+              <tbody id="sentRows"></tbody>
+            </table>
+            <div class="empty" id="sentEmpty" style="display:none">无数据。</div>
+            <div class="pager">
+              <span class="muted" id="sentCount"></span>
+              <button class="btn secondary sm" id="sentPrev">上一页</button>
+              <button class="btn secondary sm" id="sentNext">下一页</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 设置 -->
+      <section class="page" id="page-settings">
+        <h2>系统设置</h2>
+        <p class="sub">留存时长与端口配置（端口修改需重启服务生效）。</p>
+        <div class="panel">
+          <div class="panel-head"><h3>留存与端口</h3></div>
+          <div class="panel-body">
+            <div class="grid2">
+              <div class="form-row">
+                <label>接收日志留存（小时）</label>
+                <input id="setRecvHours" type="number" min="1" />
+                <div class="hint">超过该时长的接收日志将被自动清理。</div>
+              </div>
+              <div class="form-row">
+                <label>发送日志留存（天）</label>
+                <input id="setSentDays" type="number" min="1" />
+                <div class="hint">超过该时长的发送记录将被自动清理。</div>
+              </div>
+              <div class="form-row">
+                <label>Syslog UDP 端口</label>
+                <input id="setUdp" type="number" />
+                <div class="hint">默认 514；1024 以下需管理员权限。</div>
+              </div>
+              <div class="form-row">
+                <label>Syslog TCP 端口</label>
+                <input id="setTcp" type="number" />
+                <div class="hint">默认 514；按 LF 分帧。</div>
+              </div>
+              <div class="form-row">
+                <label>管理后台 HTTP 端口</label>
+                <input id="setHttp" type="number" />
+                <div class="hint">访问后台的端口。</div>
+              </div>
+            </div>
+            <button class="btn" id="btnSaveSettings">保存设置</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 渠道弹窗 -->
+  <div class="modal-mask" id="channelModal">
+    <div class="modal">
+      <div class="modal-head"><h3 id="channelModalTitle">新建渠道</h3><span class="x" data-close>×</span></div>
+      <div class="modal-body">
+        <input type="hidden" id="chId" />
+        <div class="form-row"><label>名称 *</label><input id="chName" placeholder="如：钉钉告警群" /></div>
+        <div class="form-row"><label>Webhook URL *</label><input id="chUrl" placeholder="https://..." /></div>
+        <div class="grid2">
+          <div class="form-row"><label>请求方法</label>
+            <select id="chMethod"><option>POST</option><option>PUT</option><option>GET</option></select>
+          </div>
+          <div class="form-row"><label>启用</label>
+            <select id="chEnabled"><option value="1">启用</option><option value="0">停用</option></select>
+          </div>
+        </div>
+        <div class="form-row"><label>自定义请求头 (JSON)</label>
+          <textarea id="chHeaders" placeholder='{"Content-Type":"application/json","Authorization":"Bearer xxxx"}'></textarea>
+        </div>
+        <div class="form-row"><label>消息模板 (可选)</label>
+          <textarea id="chTemplate" placeholder='留空则发送默认 JSON；支持 {{message}} {{host}} {{severity}} {{rule_name}} {{matched}} 等占位'></textarea>
+          <div class="hint">占位符会被替换为日志字段；整段可被解析为 JSON，否则按纯文本发送。</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn secondary" data-close>取消</button>
+        <button class="btn" id="chSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 规则弹窗 -->
+  <div class="modal-mask" id="ruleModal">
+    <div class="modal">
+      <div class="modal-head"><h3 id="ruleModalTitle">新建规则</h3><span class="x" data-close>×</span></div>
+      <div class="modal-body">
+        <input type="hidden" id="ruleId" />
+        <div class="grid2">
+          <div class="form-row"><label>规则名称 *</label><input id="ruleName" placeholder="如：错误日志告警" /></div>
+          <div class="form-row"><label>优先级（越小越先）</label><input id="rulePriority" type="number" value="100" /></div>
+        </div>
+        <div class="grid2">
+          <div class="form-row"><label>匹配字段</label>
+            <select id="ruleField">
+              <option value="message">消息(message)</option>
+              <option value="whole">整条(raw)</option>
+              <option value="host">主机(host)</option>
+              <option value="app">应用(app)</option>
+              <option value="source_ip">源IP(source_ip)</option>
+            </select>
+          </div>
+          <div class="form-row"><label>绑定渠道 *</label><select id="ruleChannel"></select></div>
+        </div>
+        <div class="form-row"><label>正则表达式 *</label>
+          <textarea id="ruleRegex" placeholder="如：(?i)\b(error|fail|critical)\b"></textarea>
+          <div class="hint">支持 JS 正则语法；可用 <span class="kbd">(?i)</span> 内联忽略大小写。</div>
+        </div>
+        <div class="form-row"><label>实时测试</label>
+          <textarea id="ruleSample" placeholder="粘贴一段日志样本用于测试正则是否命中"></textarea>
+          <button class="btn secondary sm" id="ruleTest" type="button">测试匹配</button>
+          <div id="ruleTestResult" class="test-result" style="display:none"></div>
+        </div>
+        <div class="form-row"><label>启用</label>
+          <select id="ruleEnabled"><option value="1">启用</option><option value="0">停用</option></select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn secondary" data-close>取消</button>
+        <button class="btn" id="ruleSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

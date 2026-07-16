@@ -1,0 +1,14 @@
+{
+  "name": "syslog-server",
+  "version": "1.0.0",
+  "description": "轻量级 syslog 接收服务器：自定义正则匹配，多 webhook 渠道分发，24h 接收留存 / 1个月发送留存，含管理后台",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test:udp": "node test/send-udp.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "license": "MIT"
+}
